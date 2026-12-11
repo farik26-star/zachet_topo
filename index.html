@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Тренажёр: летняя топографическая практика</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=PT+Sans:wght@400;700&family=PT+Serif:wght@700&display=swap">
+<style>
+:root{--bg:#eef2f0;--card:#fff;--ink:#1c2b28;--mute:#5d6f6b;--line:#cfd9d5;--acc:#1f5c52;--acc-t:#fff;--ok:#1d7a3e;--okb:#e3f3e8;--bad:#b3261e;--badb:#fbe7e5}
+@media(prefers-color-scheme:dark){:root{--bg:#121a18;--card:#1b2724;--ink:#e6efec;--mute:#9bb0ab;--line:#34453f;--acc:#5fc2af;--acc-t:#0d1b18;--ok:#6fd392;--okb:#17301f;--bad:#ff8f86;--badb:#3a1d1b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "PT Sans",system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:20px 16px 48px}
+h1,h2{font-family:"PT Serif",Georgia,serif;line-height:1.25}
+h1{font-size:28px;margin:12px 0 6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px;margin-top:16px}
+.mute{color:var(--mute);font-size:15px}
+button,input{font:inherit}
+.btn{background:var(--acc);color:var(--acc-t);border:0;border-radius:8px;padding:11px 20px;cursor:pointer;font-weight:700}
+.btn.sec{background:transparent;color:var(--acc);border:1px solid var(--acc)}
+.btn:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input[type=text]{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:6px 0 0}
+.bar i{display:block;height:100%;background:var(--acc);width:0}
+.topic{font-weight:700;color:var(--acc)}
+.opt{display:block;width:100%;text-align:left;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:11px 14px;margin:8px 0;cursor:pointer}
+.opt:hover:not(:disabled){border-color:var(--acc)}
+.opt.ok{background:var(--okb);border-color:var(--ok);color:var(--ok)}
+.opt.bad{background:var(--badb);border-color:var(--bad);color:var(--bad)}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.fb{margin-top:14px;padding:12px 14px;border-radius:8px;border-left:4px solid}
+.fb.ok{background:var(--okb);border-color:var(--ok)}.fb.bad{background:var(--badb);border-color:var(--bad)}
+figure{margin:12px 0;text-align:center}figure img{max-width:100%;max-height:240px;border-radius:8px}
+figcaption{font-size:14px;color:var(--mute)}
+table{border-collapse:collapse;width:100%;margin-top:10px}td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
+.hide{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>Летняя топографическая практика</h1>
+<p class="mute">Тренажёр для аттестации: GPS-съёмка, нивелирование, глазомерная, угломерная и тахеометрическая съёмки. 30 вопросов.</p>
+
+<section id="start" class="card">
+  <label for="name">Фамилия и имя</label>
+  <input id="name" type="text" autocomplete="name" placeholder="Например: Ivan Petrov">
+  <p class="mute">В вопросах со свободным ответом вводите число или одно слово. Десятичную дробь можно писать через запятую или точку; единицы измерения писать не нужно. Для зачёта нужно не менее <b id="thr"></b> правильных ответов.</p>
+  <div class="row"><button class="btn" id="go">Начать</button></div>
+</section>
+
+<section id="quiz" class="card hide" aria-live="polite">
+  <div class="mute"><span id="num"></span> · <span class="topic" id="topic"></span></div>
+  <div class="bar"><i id="prog"></i></div>
+  <h2 id="q" style="font-size:21px"></h2>
+  <figure id="fig" class="hide"><img id="img" alt=""><figcaption id="cap"></figcaption></figure>
+  <div id="ans"></div>
+  <div id="fb" class="fb hide" role="status"></div>
+  <div class="row"><button class="btn hide" id="next">Дальше</button></div>
+</section>
+
+<section id="end" class="card hide">
+  <h2 id="verdict"></h2>
+  <p id="score"></p>
+  <table id="tbl"></table>
+  <p id="wrong" class="mute"></p>
+  <div class="row"><button class="btn" id="copy">Скопировать результат</button><button class="btn sec" id="again">Пройти заново</button></div>
+  <p class="mute" id="copied"></p>
+</section>
+</main>
+
+<script>
+const PASS = 21; // порог зачёта из 30 (70%)
+const T = {gps:"GPS-съёмка", niv:"Геометрическое нивелирование", gl:"Глазомерная съёмка", ug:"Угломерная съёмка", tah:"Тахеометрическая съёмка"};
+// o — варианты (первый вариант всегда правильный; порядок перемешивается), f — допустимые ответы для свободного ввода,
+// img — необязательная иллюстрация (положите файл в папку img/), e — пояснение
+const Q = [
+{t:"gps",q:"В какой системе координат навигатор Garmin Dakota 10 по умолчанию выдаёт широту и долготу?",o:["WGS-84","СК-42 (Пулково)","МСК-64","Гаусса–Крюгера"],img:"img/garmin-dakota-10.jpg",cap:"GPS-навигатор Garmin Dakota 10",e:"GPS-приёмник определяет положение в WGS-84; другие системы получают пересчётом."},
+{t:"gps",q:"Какая оценка погрешности положения (EPE) достаточна для учебной съёмки?",o:["не более 5–10 м","не более 0,1 м","не более 50 м","не более 1 км"],e:"Для учебной съёмки достаточно EPE ≤ 5–10 м."},
+{t:"gps",q:"Сколько нужно подождать на объекте перед созданием метки (waypoint)?",o:["10–15 секунд, пока показания стабилизируются","1–2 секунды","около 5 минут","ждать не нужно"],e:"Подождите 10–15 с, пока координаты перестанут «прыгать»."},
+{t:"gps",q:"Какая функция навигатора ведёт вас к точке, координаты которой вы ввели вручную?",o:["Перейти (Goto)","Метка (Mark)","Трек (Track)","Спутники (Satellite)"],img:"img/garmin-dakota-10.jpg",cap:"Garmin Dakota 10",e:"Goto показывает азимут и расстояние до точки."},
+{t:"gps",q:"Высота точки 1 равна 138,2 м, точки 2 — 141,5 м. Чему равно превышение Δh (в метрах)?",f:["3,3","+3,3"],e:"Δh = H₂ − H₁ = 141,5 − 138,2 = +3,3 м."},
+{t:"gps",q:"Как называется проекция, выбираемая в «Сетке пользователя» для перехода к прямоугольным координатам X, Y? (одно слово, латиницей)",f:["utm"],e:"Проекция UTM (Universal Transverse Mercator)."},
+
+{t:"niv",q:"Что должно быть строго горизонтальным у нивелира при отсчёте по рейке?",o:["визирная ось трубы","вертикальная ось рейки","штатив","подъёмные винты"],img:"img/nivelir.jpg",cap:"Оптический нивелир на штативе",e:"Нивелир даёт горизонтальный луч визирования; наклонять трубу нельзя."},
+{t:"niv",q:"По какой формуле вычисляют превышение на станции при нивелировании из середины?",o:["h = З − П","h = П − З","h = З + П","h = (З + П) / 2"],e:"h = З − П: отсчёт по задней рейке минус отсчёт по передней."},
+{t:"niv",q:"Отсчёт по задней рейке З = 1850 мм, по передней П = 1234 мм. Чему равно превышение h (в миллиметрах)?",f:["616","+616"],e:"h = 1850 − 1234 = +616 мм. Передняя точка выше задней."},
+{t:"niv",q:"Каково допустимое расхождение превышений, полученных при двух горизонтах прибора?",o:["не более 5 мм","не более 1 мм","не более 5 см","не более 1 м"],e:"Контроль: |h₁ − h₂| ≤ 5 мм, затем берут среднее."},
+{t:"niv",q:"Невязка замкнутого хода f_h = +18 мм, станций n = 6. Чему равна поправка δh на каждую станцию (в мм, со знаком)?",f:["-3"],e:"δh = −f_h / n = −18 / 6 = −3 мм."},
+{t:"niv",q:"Чему теоретически равна сумма превышений замкнутого нивелирного хода?",f:["0","нулю","ноль"],e:"Ход замкнутый, поэтому Σh теор = 0."},
+
+{t:"gl",q:"Чем измеряют расстояния при глазомерной съёмке?",o:["тройками шагов","нитяным дальномером","рулеткой","GPS-навигатором"],e:"Расстояния измеряют шагами; у каждого студента свой масштаб шагов."},
+{t:"gl",q:"Стена на местности — 50 м, на снимке — 2 см. Чему равен знаменатель масштаба снимка (1 : ?)",f:["2500","1:2500"],e:"1 см снимка = 25 м, масштаб 1 : 2 500."},
+{t:"gl",q:"Студент прошёл 100 м за 47 троек шагов. Какому расстоянию (в метрах, с точностью до десятых) соответствуют 50 троек шагов?",f:["106,4","106"],e:"100 · 50 / 47 = 106,4 м — основание масштаба шагов."},
+{t:"gl",q:"Какой способ применяют, когда расстояние до объекта измерить нельзя?",o:["угловые засечки","полярный способ","способ ординат","способ створа"],e:"Положение объекта получают пересечением направлений с двух известных точек."},
+{t:"gl",q:"Сколько сантиметров на плане масштаба 1 : 2000 соответствует 100 м на местности?",f:["5"],e:"100 м / 2000 = 0,05 м = 5 см."},
+{t:"gl",q:"Что является основным источником погрешности глазомерной съёмки?",o:["накопление ошибки ориентирования планшета","погода","качество бумаги","цвет карандаша"],e:"Поэтому планшет заново ориентируют по компасу на каждой станции."},
+
+{t:"ug",q:"Что означает «круг лево» (КЛ)?",o:["вертикальный круг находится слева от наблюдателя","горизонтальный круг вращается влево","труба наведена на левую веху","прибор повёрнут против часовой стрелки"],img:"img/teodolit.jpg",cap:"Теодолит с вертикальным кругом",e:"Переход к КП делают перекладкой трубы через зенит."},
+{t:"ug",q:"Каково допустимое расхождение углов β из полуприёмов КЛ и КП?",o:["не более 2′","не более 2°","не более 20″","не более 10′"],e:"При большем расхождении оба полуприёма повторяют."},
+{t:"ug",q:"Чему равна теоретическая сумма внутренних углов треугольного полигона (в градусах)?",f:["180"],e:"Σβ = 180° · (3 − 2) = 180°."},
+{t:"ug",q:"По какой формуле вычисляют место нуля (МО) вертикального круга?",o:["МО = (V_КЛ + V_КП − 180°) / 2","МО = V_КЛ − V_КП","МО = (V_КЛ − V_КП) / 2","МО = V_КЛ + V_КП"],e:"Для режима, принятого на практике (КЛ ≈ 0°, КП ≈ 180°)."},
+{t:"ug",q:"Между дальномерными нитями на рейке отрезок l = 1,138 м. Чему равно расстояние L (в метрах)?",f:["113,8"],img:"img/reyka.jpg",cap:"Нивелирная рейка",e:"L = 100 · l = 113,8 м."},
+{t:"ug",q:"Чему примерно равна допустимая угловая невязка fβ для полигона из трёх углов?",o:["1′44″","5′","3°","0″"],e:"fβ доп = 1′ · √3 ≈ 1′44″."},
+
+{t:"tah",q:"Какие три величины измеряют на каждый пикет при тахеометрической съёмке?",o:["горизонтальный угол, расстояние, угол наклона","только высоту, широту, долготу","азимут, шаги, превышение","масштаб, МО, невязку"],img:"img/teodolit.jpg",cap:"Теодолит",e:"Это угол θ, расстояние D по дальномеру и угол наклона ν."},
+{t:"tah",q:"При каком круге снимают пикеты? (ответьте двумя буквами)",f:["кл","круглево","кругслева"],e:"Пикеты снимают только при КЛ, лимб остаётся неподвижным."},
+{t:"tah",q:"По какой формуле вычисляют окончательное превышение?",o:["h = h′ + i − l","h = h′ − i + l","h = d · cos ν","h = D / 100"],e:"Здесь i — высота прибора, l — высота визирования; при l = i поправка равна нулю."},
+{t:"tah",q:"Отметка станции 105,57 м, превышение h = −0,16 м. Чему равна отметка пикета (в метрах)?",f:["105,41"],e:"H = H_ст + h = 105,57 − 0,16 = 105,41 м."},
+{t:"tah",q:"О чём говорит густое расположение горизонталей на плане?",o:["о крутом склоне","о пологом склоне","о ровной площадке","об ошибке съёмки"],e:"Чем гуще горизонтали, тем круче склон."},
+{t:"tah",q:"Для чего в поле составляют абрис?",o:["чтобы знать, какие пикеты соединять при интерполяции горизонталей","чтобы записать МО","чтобы вычислить невязку","чтобы измерить высоту прибора"],e:"Абрис — схема пикетов, ситуации и направлений скатов; без него нельзя правильно построить план."}
+];
+
+const $ = id => document.getElementById(id);
+const norm = s => s.toLowerCase().replace(/[\s\u00a0]/g,"").replace(/[−–—]/g,"-").replace(/,/g,".").replace(/^\+/,"").replace(/^1:/,"").replace(/(мм|см|м)$/,"");
+let i = 0, res = [], locked = false;
+
+$("thr").textContent = PASS + " из " + Q.length;
+const show = id => ["start","quiz","end"].forEach(s => $(s).classList.toggle("hide", s !== id));
+const shuffle = a => { a = a.slice(); for (let k = a.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [a[k], a[j]] = [a[j], a[k]]; } return a; };
+
+function render(){
+  const q = Q[i]; locked = false;
+  $("num").textContent = "Вопрос " + (i + 1) + " из " + Q.length;
+  $("topic").textContent = T[q.t];
+  $("prog").style.width = (i / Q.length * 100) + "%";
+  $("q").textContent = q.q;
+  $("fb").className = "fb hide"; $("next").classList.add("hide");
+  const fig = $("fig");
+  if (q.img) { $("img").src = q.img; $("cap").textContent = q.cap || ""; fig.classList.remove("hide"); $("img").onerror = () => fig.classList.add("hide"); }
+  else fig.classList.add("hide");
+  const box = $("ans"); box.innerHTML = "";
+  if (q.o) {
+    shuffle(q.o.map((t, n) => ({t, ok: n === 0}))).forEach(op => {
+      const b = document.createElement("button"); b.className = "opt"; b.textContent = op.t;
+      b.onclick = () => answer(op.ok, b, box);
+      b.dataset.ok = op.ok; box.appendChild(b);
+    });
+  } else {
+    box.innerHTML = '<input type="text" id="free" autocomplete="off" aria-label="Ваш ответ" placeholder="Ваш ответ"><div class="row"><button class="btn" id="chk">Проверить</button></div>';
+    const check = () => { const v = $("free").value.trim(); if (v) answer(q.f.map(norm).includes(norm(v)), null, box); };
+    $("chk").onclick = check; $("free").onkeydown = e => { if (e.key === "Enter") check(); }; $("free").focus();
+  }
+}
+function answer(ok, btn, box){
+  if (locked) return; locked = true;
+  const q = Q[i]; res[i] = ok;
+  if (btn) box.querySelectorAll(".opt").forEach(b => { b.disabled = true; if (b.dataset.ok === "true") b.classList.add("ok"); else if (b === btn) b.classList.add("bad"); });
+  else { $("free").disabled = true; $("chk").disabled = true; }
+  const fb = $("fb"); fb.className = "fb " + (ok ? "ok" : "bad");
+  fb.textContent = (ok ? "Верно. " : "Неверно. " + (q.f ? "Правильный ответ: " + q.f[0] + ". " : "")) + q.e;
+  $("next").textContent = i === Q.length - 1 ? "Показать результат" : "Дальше";
+  $("next").classList.remove("hide"); $("next").focus();
+}
+function finish(){
+  const n = res.filter(Boolean).length, passed = n >= PASS;
+  $("verdict").textContent = passed ? "Зачёт получен" : "Зачёт не получен";
+  $("score").textContent = "Правильных ответов: " + n + " из " + Q.length + " (" + Math.round(n / Q.length * 100) + "%). Порог: " + PASS + ".";
+  let rows = "<tr><th>Раздел</th><th>Верно</th></tr>";
+  Object.keys(T).forEach(k => { const ix = Q.map((q, j) => q.t === k ? j : -1).filter(j => j >= 0); rows += "<tr><td>" + T[k] + "</td><td>" + ix.filter(j => res[j]).length + " из " + ix.length + "</td></tr>"; });
+  $("tbl").innerHTML = rows;
+  const w = res.map((r, j) => r ? null : j + 1).filter(Boolean);
+  $("wrong").textContent = w.length ? "Повторите вопросы: " + w.join(", ") : "Ошибок нет.";
+  $("prog").style.width = "100%"; show("end");
+}
+$("go").onclick = () => { i = 0; res = []; show("quiz"); render(); };
+$("next").onclick = () => { if (i < Q.length - 1) { i++; render(); } else finish(); };
+$("again").onclick = () => { $("copied").textContent = ""; show("start"); };
+$("copy").onclick = () => {
+  const n = res.filter(Boolean).length;
+  const txt = "Топографическая практика — результат тренажёра\n" + ($("name").value.trim() || "(имя не указано)") + "\n" + new Date().toLocaleDateString("ru-RU") + "\nПравильных ответов: " + n + " из " + Q.length + (n >= PASS ? " — зачёт" : " — не зачёт") + "\nОшибки в вопросах: " + (res.map((r, j) => r ? null : j + 1).filter(Boolean).join(", ") || "нет");
+  const done = () => $("copied").textContent = "Скопировано. Отправьте текст преподавателю.";
+  (navigator.clipboard ? navigator.clipboard.writeText(txt).then(done, () => prompt("Скопируйте текст:", txt)) : prompt("Скопируйте текст:", txt));
+};
+</script>
+</body>
+</html>
